@@ -97,6 +97,37 @@ class TestPaymentAPI:
         assert response.status_code == 400
         assert data['success'] is False
         assert 'error' in data
+
+    def test_invalid_json_payload_rejected(self, client):
+        """Test that invalid JSON payloads return a client error"""
+        response = client.post('/api/payment',
+                              data='not-json',
+                              content_type='application/json')
+        data = json.loads(response.data)
+
+        assert response.status_code == 400
+        assert data['success'] is False
+        assert 'invalid json' in data['error'].lower()
+
+    def test_non_numeric_amount_rejected(self, client):
+        """Test that non-numeric amount values are rejected"""
+        payment_data = {
+            'cardNumber': '4532148803436467',
+            'cardName': 'TEST USER',
+            'expiryDate': '12/25',
+            'cvv': '123',
+            'amount': 'abc',
+            'currency': 'USD'
+        }
+
+        response = client.post('/api/payment',
+                              data=json.dumps(payment_data),
+                              content_type='application/json')
+        data = json.loads(response.data)
+
+        assert response.status_code == 400
+        assert data['success'] is False
+        assert 'amount' in data['error'].lower()
     
     def test_get_all_transactions(self, client):
         """Test getting all transactions"""

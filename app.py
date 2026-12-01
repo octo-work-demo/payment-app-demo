@@ -1,11 +1,9 @@
 from flask import Flask, request, jsonify, send_from_directory
 from flask_cors import CORS
-import json
 import os
 from datetime import datetime
 import random
 import string
-import math
 
 app = Flask(__name__, static_folder='static')
 CORS(app)
@@ -39,7 +37,9 @@ def serve_static(filename):
 def process_payment():
     """Process a fake payment"""
     try:
-        data = request.json
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({'success': False, 'error': 'Invalid JSON payload'}), 400
         
         # Validate required fields
         required_fields = ['cardNumber', 'cardName', 'expiryDate', 'cvv', 'amount']
@@ -47,11 +47,12 @@ def process_payment():
             if field not in data:
                 return jsonify({'success': False, 'error': f'Missing field: {field}'}), 400
         
-        # Bug: Change False to True to fix the negative payment bug
-        validate_positive = False
-        
-        amount = float(data['amount'])
-        if validate_positive and amount <= 0:
+        try:
+            amount = float(data['amount'])
+        except (TypeError, ValueError):
+            return jsonify({'success': False, 'error': 'Amount must be a valid number.'}), 400
+
+        if amount <= 0:
             return jsonify({'success': False, 'error': 'Amount must be greater than zero.'}), 400
         
         # Simulate payment processing delay
@@ -79,8 +80,9 @@ def process_payment():
             'timestamp': payment['timestamp']
         })
         
-    except Exception as e:
-        return jsonify({'success': False, 'error': str(e)}), 500
+    except Exception:
+        app.logger.exception('Unexpected error while processing payment')
+        return jsonify({'success': False, 'error': 'Payment processing failed.'}), 500
 
 @app.route('/api/transactions', methods=['GET'])
 def get_transactions():
